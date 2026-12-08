@@ -4,11 +4,86 @@ let ws, myRole = null, witchVictim = null;
 
 /* Illustrations par phase */
 function setPhaseImage(key) {
-  for (const img of document.querySelectorAll('.nn-img')) {
-    const k = img.closest('#screen-game') ? key : (img.dataset.key || 'brume');
-    if (window.NN_IMAGES && window.NN_IMAGES[k]) img.src = window.NN_IMAGES[k];
+  const g = document.querySelector('.banner-game');
+  if (g && window.NN_IMAGES && window.NN_IMAGES[key]) g.src = window.NN_IMAGES[key];
+}
+
+/* Diaporama des ecrans d'accueil et de salon */
+const SLIDES = ['brume', 'loupNuit', 'villageArche', 'villageRue', 'nuit', 'jour', 'fin'];
+let slideIdx = 0;
+function startSlideshow() {
+  for (const img of document.querySelectorAll('.nn-img:not(.banner-game)')) {
+    if (window.NN_IMAGES && window.NN_IMAGES[SLIDES[slideIdx]]) img.src = window.NN_IMAGES[SLIDES[slideIdx]];
+  }
+  setInterval(() => {
+    slideIdx = (slideIdx + 1) % SLIDES.length;
+    for (const img of document.querySelectorAll('.nn-img:not(.banner-game)')) {
+      if (!img.closest('#screen-game') && window.NN_IMAGES[SLIDES[slideIdx]]) img.src = window.NN_IMAGES[SLIDES[slideIdx]];
+    }
+  }, 5000);
+}
+
+/* Ambiance sonore Web Audio (nuit / jour) */
+let audioCtx = null, audioNodes = [], soundOn = false, currentSound = null;
+function stopAmbiance() {
+  for (const n of audioNodes) {
+    if (n._howlTimer) { clearInterval(n._howlTimer); continue; }
+    try { n.stop ? n.stop() : n.disconnect(); } catch (e) {}
+  }
+  audioNodes = [];
+}
+function playAmbiance(kind) {
+  currentSound = kind;
+  if (!soundOn) return;
+  stopAmbiance();
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const master = audioCtx.createGain();
+  master.gain.value = 0;
+  master.connect(audioCtx.destination);
+  master.gain.linearRampToValueAtTime(kind === 'nuit' ? 0.05 : 0.045, audioCtx.currentTime + 2);
+  const base = kind === 'nuit' ? 55 : 110;
+  const drone = [];
+  [[1, 'sine', 1], [1.5, 'sine', 0.35], [2.02, 'triangle', 0.2]].forEach(([mult, type, vol]) => {
+    const o = audioCtx.createOscillator();
+    o.type = type; o.frequency.value = base * mult;
+    const g = audioCtx.createGain(); g.gain.value = vol;
+    o.connect(g); g.connect(master); o.start();
+    audioNodes.push(o); if (drone.length === 0) drone.push(o);
+  });
+  const lfo = audioCtx.createOscillator();
+  lfo.frequency.value = kind === 'nuit' ? 0.07 : 0.15;
+  const lfoGain = audioCtx.createGain();
+  lfoGain.gain.value = kind === 'nuit' ? 8 : 3;
+  lfo.connect(lfoGain); lfoGain.connect(drone[0].frequency); lfo.start();
+  audioNodes.push(lfo);
+  audioNodes.push(master);
+  if (kind === 'nuit') {
+    const howl = () => {
+      if (!soundOn || !audioCtx) return;
+      const t = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(200, t);
+      o.frequency.exponentialRampToValueAtTime(420, t + 0.9);
+      o.frequency.exponentialRampToValueAtTime(280, t + 2.4);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.05, t + 0.5);
+      g.gain.linearRampToValueAtTime(0, t + 2.6);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 2.7);
+    };
+    setTimeout(howl, 3000);
+    audioNodes.push({ _howlTimer: setInterval(howl, 22000) });
   }
 }
+$('btn-sound').onclick = () => {
+  soundOn = !soundOn;
+  $('btn-sound').textContent = soundOn ? '🔊 Musique' : '🔇 Musique';
+  if (soundOn) { if (currentSound) playAmbiance(currentSound); }
+  else stopAmbiance();
+};
+
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   return new WebSocket(proto + '://' + location.host);
@@ -48,6 +123,7 @@ function onMessage(ev) {
     case 'ERREUR': $('err').textContent = m.text; break;
     case 'BIENVENUE':
       setPhaseImage('brume');
+startSlideshow();
       show('screen-lobby');
       $('lobby-code').textContent = m.code; $('big-code').textContent = m.code;
       $('host-controls').classList.toggle('hidden', !m.host);
@@ -62,9 +138,21 @@ function onMessage(ev) {
       show('screen-game');
       $('role-banner').textContent = 'Ton rôle : ' + m.role;
       $('role-banner').classList.remove('hidden');
+      const conf = m.role === 'Loup-Garou'
+        ? { img: 'loupGarou', title: 'Tu es LOUP-GAROU 🐺', cls: 'rc-loup' }
+        : (m.role === 'Sorciere' || m.role === 'Sorcière')
+          ? { img: 'sorciere', title: 'Tu es la SORCIÈRE 🧙‍♀️', cls: 'rc-sorciere' }
+          : null;
+      const card = $('role-card');
+      if (conf && window.NN_IMAGES && window.NN_IMAGES[conf.img]) {
+        $('role-img').src = window.NN_IMAGES[conf.img];
+        $('role-title').textContent = conf.title;
+        card.className = 'role-card ' + conf.cls;
+      } else { card.classList.add('hidden'); }
       break;
     case 'NUIT':
       setPhaseImage('nuit');
+      playAmbiance('nuit');
       if (m.texte) $('phase-desc').textContent = m.texte;
       show('screen-game'); $('phase-title').textContent = '🌙 Nuit ' + m.day;
       $('timer-banner').classList.add('hidden');
@@ -83,6 +171,7 @@ function onMessage(ev) {
     case 'VISION': log('🔮 ' + m.name + ' est ' + m.role + '.'); break;
     case 'JOUR':
       setPhaseImage('jour');
+      playAmbiance('jour');
       if (m.texte) $('phase-desc').textContent = m.texte;
       $('phase-title').textContent = '☀️ Jour ' + m.day;
       log('Le village se réveille. Discussion en cours.');
@@ -104,6 +193,7 @@ function onMessage(ev) {
       break;
     case 'FIN':
       setPhaseImage('fin');
+      stopAmbiance();
       show('screen-game');
       $('phase-title').textContent = m.team === 'LOUPS' ? '🐺 Victoire des Loups-Garous' : '🌾 Victoire du Village';
       log('--- Rôles ---');

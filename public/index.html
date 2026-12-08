@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>NuitNoire</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div id="screen-join" class="screen">
@@ -36,10 +36,15 @@
 
 <div id="screen-game" class="screen hidden">
   <h1 class="brand">🌙 NuitNoire</h1>
-  <img class="banner nn-img" data-key="nuit" alt="Illustration de phase">
+  <img class="banner banner-game nn-img" data-key="nuit" alt="Illustration de phase">
   <h2 id="phase-title"></h2>
   <p id="phase-desc" class="phase-desc"></p>
   <p id="role-banner" class="role-banner hidden"></p>
+  <div id="role-card" class="role-card hidden">
+    <img id="role-img" alt="Carte de rôle">
+    <p id="role-title"></p>
+  </div>
+  <button id="btn-sound" class="sound-btn">🔇 Musique</button>
   <p id="timer-banner" class="hidden"></p>
   <div id="target-list"></div>
   <div id="witch-controls" class="hidden">
@@ -56,7 +61,8 @@
   <div id="log"></div>
 </div>
 
-<script src="images.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="images.js?v=3"></script>
+<script src="images2.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
