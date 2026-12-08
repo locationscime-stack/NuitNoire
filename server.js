@@ -225,7 +225,7 @@ const server = http.createServer((req, res) => {
   if (!p.startsWith(path.join(__dirname, 'public')) || !fs.existsSync(p)) {
     res.writeHead(404); res.end('404'); return;
   }
-  res.writeHead(200, { 'Content-Type': mime(path.extname(p)) });
+  res.writeHead(200, { 'Content-Type': mime(path.extname(p)), 'Cache-Control': 'no-cache, must-revalidate' });
   fs.createReadStream(p).pipe(res);
 });
 
