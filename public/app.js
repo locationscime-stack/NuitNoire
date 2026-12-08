@@ -47,6 +47,7 @@ function onMessage(ev) {
   switch (m.type) {
     case 'ERREUR': $('err').textContent = m.text; break;
     case 'BIENVENUE':
+      setPhaseImage('brume');
       show('screen-lobby');
       $('lobby-code').textContent = m.code; $('big-code').textContent = m.code;
       $('host-controls').classList.toggle('hidden', !m.host);
@@ -148,3 +149,6 @@ function startCountdown(sec) {
     $('timer-banner').textContent = '⏱️ ' + left + 's';
   }, 1000);
 }
+
+/* Charger les bannieres des l'ouverture de la page */
+setPhaseImage('brume');
