@@ -1,6 +1,6 @@
 /* NuitNoire - client */
 const $ = (id) => document.getElementById(id);
-let ws, myRole = null, witchVictim = null;
+let ws, myRole = null, witchVictim = null, myName = '', roomCode = '';
 
 /* Illustrations par phase */
 function setPhaseImage(key) {
@@ -42,6 +42,46 @@ function playAmbiance(kind) {
   master.gain.value = 0;
   master.connect(audioCtx.destination);
   master.gain.linearRampToValueAtTime(kind === 'nuit' ? 0.05 : 0.045, audioCtx.currentTime + 2);
+  if (kind === 'jour') {
+    // eau : bruit blanc filtre en bandpass, flux lent
+    const len = audioCtx.sampleRate * 2;
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * 0.35;
+    const water = audioCtx.createBufferSource();
+    water.buffer = buf; water.loop = true;
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 550; bp.Q.value = 0.7;
+    const wg = audioCtx.createGain(); wg.gain.value = 0.02;
+    const wLfo = audioCtx.createOscillator(); wLfo.frequency.value = 0.13;
+    const wLfoG = audioCtx.createGain(); wLfoG.gain.value = 0.012;
+    wLfo.connect(wLfoG); wLfoG.connect(wg.gain); wLfo.start();
+    water.connect(bp); bp.connect(wg); wg.connect(audioCtx.destination);
+    water.start();
+    audioNodes.push(water, wg, wLfo);
+    // oiseaux : gazouillis aleatoires
+    const chirp = () => {
+      if (!soundOn || !audioCtx) return;
+      const t0 = audioCtx.currentTime;
+      const n = 2 + Math.floor(Math.random() * 3); // 2 a 4 notes
+      const baseF = 2200 + Math.random() * 1600;
+      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      o.type = 'sine';
+      for (let k = 0; k < n; k++) {
+        const t = t0 + k * 0.14;
+        o.frequency.setValueAtTime(baseF, t);
+        o.frequency.exponentialRampToValueAtTime(baseF * (1.25 + Math.random() * 0.3), t + 0.05);
+        o.frequency.exponentialRampToValueAtTime(baseF * 0.85, t + 0.11);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.035, t + 0.02);
+        g.gain.linearRampToValueAtTime(0, t + 0.12);
+      }
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t0); o.stop(t0 + n * 0.14 + 0.2);
+    };
+    setTimeout(chirp, 1500);
+    audioNodes.push({ _howlTimer: setInterval(chirp, 4500) });
+  }
   const base = kind === 'nuit' ? 55 : 110;
   const drone = [];
   [[1, 'sine', 1], [1.5, 'sine', 0.35], [2.02, 'triangle', 0.2]].forEach(([mult, type, vol]) => {
@@ -122,6 +162,7 @@ function onMessage(ev) {
   switch (m.type) {
     case 'ERREUR': $('err').textContent = m.text; break;
     case 'BIENVENUE':
+      myName = m.you; roomCode = m.code;
       setPhaseImage('brume');
       show('screen-lobby');
       $('lobby-code').textContent = m.code; $('big-code').textContent = m.code;
@@ -135,7 +176,7 @@ function onMessage(ev) {
     case 'ROLE':
       myRole = m.role;
       show('screen-game');
-      $('role-banner').textContent = 'Ton rôle : ' + m.role;
+      $('role-banner').textContent = (myName || 'Toi') + ' · ' + m.role + (roomCode ? ' · Salon ' + roomCode : '');
       $('role-banner').classList.remove('hidden');
       const conf = m.role === 'Loup-Garou'
         ? { img: 'loupGarou', title: 'Tu es LOUP-GAROU 🐺', cls: 'rc-loup' }
@@ -145,7 +186,7 @@ function onMessage(ev) {
       const card = $('role-card');
       if (conf && window.NN_IMAGES && window.NN_IMAGES[conf.img]) {
         $('role-img').src = window.NN_IMAGES[conf.img];
-        $('role-title').textContent = conf.title;
+        $('role-title').textContent = (myName ? myName + ' — ' : '') + conf.title + (roomCode ? ' · Salon ' + roomCode : '');
         card.className = 'role-card ' + conf.cls;
       } else { card.classList.add('hidden'); }
       break;
