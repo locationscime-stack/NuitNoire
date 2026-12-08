@@ -123,7 +123,6 @@ function onMessage(ev) {
     case 'ERREUR': $('err').textContent = m.text; break;
     case 'BIENVENUE':
       setPhaseImage('brume');
-startSlideshow();
       show('screen-lobby');
       $('lobby-code').textContent = m.code; $('big-code').textContent = m.code;
       $('host-controls').classList.toggle('hidden', !m.host);
@@ -266,3 +265,4 @@ $('chat-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') send
 
 /* Charger les bannieres des l'ouverture de la page */
 setPhaseImage('brume');
+startSlideshow();
