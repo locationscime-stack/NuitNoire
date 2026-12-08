@@ -102,7 +102,10 @@ function startNight(room) {
   room.witchSave = null; room.witchKill = null;
   room.witchNotified = false;
   room.nightDone = new Set();
-  broadcast(room, { type: 'NUIT', day: room.day });
+  for (const p of room.players.values()) {
+    const n = NUIT_TEXT[p.role] || NUIT_TEXT.VILLAGEOIS;
+    p.ws.send(JSON.stringify({ type: 'NUIT', day: room.day, texte: n }));
+  }
   askNightRoles(room);
   room.timer = setTimeout(() => { if (room.phase === 'NUIT') resolveNight(room); }, 45000);
 }
@@ -166,10 +169,22 @@ function notifyWitch(room) {
   }));
 }
 
+const NUIT_TEXT = {
+  LOUP: 'C\u2019est la nuit, le village dort. Toi, tu es Loup-Garou : avec tes complices, choisissez un villageois \u00e0 d\u00e9vorer. Les innocents ne doivent rien entendre.',
+  VOYANTE: 'C\u2019est la nuit, le village dort. Toi, tu es la Voyante : espionne le r\u00f4le d\u2019un joueur, cette info guidera le village.',
+  SORCIERE: 'C\u2019est la nuit, le village dort. Toi, tu es la Sorci\u00e8re : deux potions, une de vie pour sauver la victime, une de mort. Chacune ne sert qu\u2019une fois.',
+  CHASSEUR: 'C\u2019est la nuit, le village dort. Toi, tu es le Chasseur : dors tranquille, mais si tu meurs, ton dernier coup emportera un joueur de ton choix.',
+  VILLAGEOIS: 'C\u2019est la nuit, le village dort. Toi, tu es Villageois : tu ne peux rien faire cette nuit. Prie pour survivre jusqu\u2019\u00e0 l\u2019aube.',
+};
+
+const JOUR_TEXT = 'C\u2019est le jour, le village se r\u00e9veille. La discussion commence : accusez, d\u00e9fendez-vous, rep\u00e9rez les incoh\u00e9rences. Qui accuse trop vite ? Qui reste trop silencieux ? Le vote d\u00e9cidera.';
+
+const VOTE_TEXT = 'Le vote est ouvert : d\u00e9signez le suspect le plus louche. La majorit\u00e9 l\u2019emporte et le r\u00f4le de l\u2019exclu sera r\u00e9v\u00e9l\u00e9.';
+
 function startDay(room) {
   room.phase = 'JOUR';
   room.votes = new Map();
-  broadcast(room, { type: 'JOUR', day: room.day, alive: aliveList(room) });
+  broadcast(room, { type: 'JOUR', day: room.day, texte: JOUR_TEXT, alive: aliveList(room) });
   room.timer = setTimeout(() => startVote(room), room.discussionSeconds * 1000);
   broadcast(room, { type: 'TIMER', seconds: room.discussionSeconds });
 }
@@ -178,7 +193,7 @@ function startVote(room) {
   if (room.phase !== 'JOUR') return;
   room.phase = 'VOTE';
   room.votes = new Map();
-  broadcast(room, { type: 'VOTE', alive: aliveList(room) });
+  broadcast(room, { type: 'VOTE', texte: VOTE_TEXT, alive: aliveList(room) });
 }
 
 function resolveVote(room) {
@@ -246,7 +261,7 @@ wss.on('connection', (ws) => {
       }
       case 'START': {
         if (!player?.host || !room) return;
-        if (room.players.size < 5) { ws.send(JSON.stringify({ type: 'ERREUR', text: 'Minimum 5 joueurs.' })); return; }
+        if (room.players.size < 4) { ws.send(JSON.stringify({ type: 'ERREUR', text: 'Minimum 4 joueurs.' })); return; }
         if (room.phase !== 'LOBBY') return;
         distributeRoles(room);
         for (const p of room.players.values()) {
@@ -283,6 +298,23 @@ wss.on('connection', (ws) => {
         room.votes.set(player.id, m.target);
         broadcast(room, { type: 'VOTES_PARTIELS', count: room.votes.size, total: roleCounts(room, 'LOUPS') + roleCounts(room, 'VILLAGE') });
         if (room.votes.size >= aliveCount(room)) resolveVote(room);
+        break;
+      }
+      case 'CHAT': {
+        if (!room || !player) return;
+        const text = String(m.text || '').slice(0, 300).trim();
+        if (!text || !player.alive) return;
+        if (room.phase === 'NUIT') {
+          // seuls les loups vivants peuvent chuchoter entre eux
+          if (player.role !== 'LOUP') return;
+          for (const q of room.players.values()) {
+            if (q.alive && q.role === 'LOUP' && q.ws.readyState === 1) {
+              q.ws.send(JSON.stringify({ type: 'CHAT', from: player.name, text, canal: 'loups' }));
+            }
+          }
+        } else {
+          broadcast(room, { type: 'CHAT', from: player.name, text, canal: 'village' });
+        }
         break;
       }
       case 'CHASSEUR_SHOT': if (room && room.pendingHunter && player?.id === room.pendingHunter.id) hunterShot(room, m.target); break;

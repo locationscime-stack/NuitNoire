@@ -65,6 +65,7 @@ function onMessage(ev) {
       break;
     case 'NUIT':
       setPhaseImage('nuit');
+      if (m.texte) $('phase-desc').textContent = m.texte;
       show('screen-game'); $('phase-title').textContent = '🌙 Nuit ' + m.day;
       $('timer-banner').classList.add('hidden');
       break;
@@ -82,12 +83,14 @@ function onMessage(ev) {
     case 'VISION': log('🔮 ' + m.name + ' est ' + m.role + '.'); break;
     case 'JOUR':
       setPhaseImage('jour');
+      if (m.texte) $('phase-desc').textContent = m.texte;
       $('phase-title').textContent = '☀️ Jour ' + m.day;
       log('Le village se réveille. Discussion en cours.');
       renderTargets([], null, '');
       break;
     case 'TIMER': startCountdown(m.seconds); break;
     case 'VOTE':
+      if (m.texte) $('phase-desc').textContent = m.texte;
       $('phase-title').textContent = '🗳️ Vote';
       $('timer-banner').classList.add('hidden');
       renderTargets(m.alive, (t) => send({ type: 'VOTE_JOUR', target: t }), 'Exclure qui ?');
@@ -95,6 +98,7 @@ function onMessage(ev) {
     case 'VOTES_PARTIELS': $('phase-title').textContent = '🗳️ Vote ' + m.count + '/' + m.total; break;
     case 'MORT': log('☠️ ' + m.name + ' est mort (' + m.cause + '). Rôle : ' + m.roleRevele); break;
     case 'LOG': log(m.text); break;
+    case 'CHAT': addChat(m.from, m.text, m.canal); break;
     case 'CHASSEUR':
       renderTargets(m.alive, (t) => send({ type: 'CHASSEUR_SHOT', target: t }), '🏹 Chasseur, vise ta cible');
       break;
@@ -149,6 +153,26 @@ function startCountdown(sec) {
     $('timer-banner').textContent = '⏱️ ' + left + 's';
   }, 1000);
 }
+
+/* Chat du village */
+function addChat(from, text, canal) {
+  const box = $('chat-msgs');
+  const d = document.createElement('div');
+  d.className = 'chat-msg' + (canal === 'loups' ? ' chat-loups' : '');
+  const b = document.createElement('b'); b.textContent = from + ' : ';
+  d.appendChild(b); d.appendChild(document.createTextNode(text));
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+function sendChat() {
+  const input = $('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+  send({ type: 'CHAT', text });
+  input.value = '';
+}
+$('chat-send').onclick = sendChat;
+$('chat-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
 
 /* Charger les bannieres des l'ouverture de la page */
 setPhaseImage('brume');

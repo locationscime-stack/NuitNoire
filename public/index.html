@@ -38,12 +38,20 @@
   <h1 class="brand">🌙 NuitNoire</h1>
   <img class="banner nn-img" data-key="nuit" alt="Illustration de phase">
   <h2 id="phase-title"></h2>
+  <p id="phase-desc" class="phase-desc"></p>
   <p id="role-banner" class="role-banner hidden"></p>
   <p id="timer-banner" class="hidden"></p>
   <div id="target-list"></div>
   <div id="witch-controls" class="hidden">
     <button id="btn-save">💊 Sauver la victime</button>
     <button id="btn-nothing">Ne rien faire</button>
+  </div>
+  <div id="chat-box">
+    <div id="chat-msgs"></div>
+    <div class="chat-row">
+      <input id="chat-input" placeholder="Écris au village..." maxlength="300" autocomplete="off">
+      <button id="chat-send">Envoyer</button>
+    </div>
   </div>
   <div id="log"></div>
 </div>
