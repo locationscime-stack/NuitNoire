@@ -165,7 +165,6 @@ function notifyWitch(room) {
     alive: aliveList(room),
   }));
 }
-}
 
 function startDay(room) {
   room.phase = 'JOUR';
