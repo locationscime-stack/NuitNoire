@@ -20,3 +20,15 @@ ul#player-list li { background: #1a1f2b; padding: 10px 14px; border-radius: 8px;
 #log div { background: #161b26; padding: 8px 12px; border-radius: 8px; }
 #timer-banner { text-align: center; font-size: 1.1rem; }
 .dead { opacity: .4; text-decoration: line-through; }
+
+/* Logo NuitNoire affiche sur tous les ecrans */
+h1.brand {
+  text-align: center;
+  font-size: 1.6rem;
+  letter-spacing: .02em;
+  background: linear-gradient(135deg, #a78bfa, #6d5ce7);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: -4px;
+}
