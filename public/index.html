@@ -9,6 +9,7 @@
 <body>
 <div id="screen-join" class="screen">
   <h1>🌙 NuitNoire</h1>
+  <img class="banner nn-img" data-key="brume" alt="Foret dans la brume">
   <input id="name" placeholder="Ton pseudo" maxlength="20" autocomplete="off">
   <div class="row">
     <button id="btn-create" class="primary">Créer la partie</button>
@@ -22,6 +23,7 @@
 
 <div id="screen-lobby" class="screen hidden">
   <h1 class="brand">🌙 NuitNoire</h1>
+  <img class="banner nn-img" data-key="brume" alt="Foret dans la brume">
   <h2>Salon <span id="lobby-code"></span></h2>
   <p>Partage le code : <b id="big-code"></b></p>
   <ul id="player-list"></ul>
@@ -34,6 +36,7 @@
 
 <div id="screen-game" class="screen hidden">
   <h1 class="brand">🌙 NuitNoire</h1>
+  <img class="banner nn-img" data-key="nuit" alt="Illustration de phase">
   <h2 id="phase-title"></h2>
   <p id="role-banner" class="role-banner hidden"></p>
   <p id="timer-banner" class="hidden"></p>
@@ -45,6 +48,7 @@
   <div id="log"></div>
 </div>
 
+<script src="images.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

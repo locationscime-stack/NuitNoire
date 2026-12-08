@@ -2,6 +2,13 @@
 const $ = (id) => document.getElementById(id);
 let ws, myRole = null, witchVictim = null;
 
+/* Illustrations par phase */
+function setPhaseImage(key) {
+  for (const img of document.querySelectorAll('.nn-img')) {
+    const k = img.closest('#screen-game') ? key : (img.dataset.key || 'brume');
+    if (window.NN_IMAGES && window.NN_IMAGES[k]) img.src = window.NN_IMAGES[k];
+  }
+}
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   return new WebSocket(proto + '://' + location.host);
@@ -56,6 +63,7 @@ function onMessage(ev) {
       $('role-banner').classList.remove('hidden');
       break;
     case 'NUIT':
+      setPhaseImage('nuit');
       show('screen-game'); $('phase-title').textContent = '🌙 Nuit ' + m.day;
       $('timer-banner').classList.add('hidden');
       break;
@@ -72,6 +80,7 @@ function onMessage(ev) {
       break;
     case 'VISION': log('🔮 ' + m.name + ' est ' + m.role + '.'); break;
     case 'JOUR':
+      setPhaseImage('jour');
       $('phase-title').textContent = '☀️ Jour ' + m.day;
       log('Le village se réveille. Discussion en cours.');
       renderTargets([], null, '');
@@ -89,6 +98,7 @@ function onMessage(ev) {
       renderTargets(m.alive, (t) => send({ type: 'CHASSEUR_SHOT', target: t }), '🏹 Chasseur, vise ta cible');
       break;
     case 'FIN':
+      setPhaseImage('fin');
       show('screen-game');
       $('phase-title').textContent = m.team === 'LOUPS' ? '🐺 Victoire des Loups-Garous' : '🌾 Victoire du Village';
       log('--- Rôles ---');
