@@ -1,0 +1,22 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; background: #0d1017; color: #e8e8f0; min-height: 100vh; }
+.screen { max-width: 480px; margin: 0 auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 14px; }
+.hidden { display: none !important; }
+h1 { text-align: center; font-size: 2rem; margin-bottom: 8px; }
+input { background: #1a1f2b; border: 1px solid #333c4d; color: #fff; padding: 14px; border-radius: 10px; font-size: 1rem; width: 100%; }
+button { background: #262d3d; color: #fff; padding: 14px; border: 0; border-radius: 10px; font-size: 1rem; }
+button.primary { background: #7c3aed; font-weight: bold; }
+.row { display: flex; gap: 8px; }
+.row.join input { text-transform: uppercase; text-align: center; font-size: 1.4rem; letter-spacing: .3em; }
+.err { color: #f87171; min-height: 1.2em; }
+.hint { color: #888; font-size: .85rem; }
+#big-code { font-size: 1.8rem; letter-spacing: .3em; }
+ul#player-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+ul#player-list li { background: #1a1f2b; padding: 10px 14px; border-radius: 8px; }
+.role-banner { background: #2b1f4d; padding: 14px; border-radius: 10px; text-align: center; font-size: 1.2rem; font-weight: bold; }
+#target-list { display: flex; flex-direction: column; gap: 8px; }
+#target-list button { text-align: left; }
+#log { display: flex; flex-direction: column; gap: 6px; font-size: .9rem; }
+#log div { background: #161b26; padding: 8px 12px; border-radius: 8px; }
+#timer-banner { text-align: center; font-size: 1.1rem; }
+.dead { opacity: .4; text-decoration: line-through; }

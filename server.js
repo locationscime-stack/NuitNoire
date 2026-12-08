@@ -1,0 +1,296 @@
+/* NuitNoire - serveur Loup-Garou reseau local (WebSocket pur, aucun cloud) */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { WebSocketServer } = require('ws');
+
+const PORT = process.env.PORT || 3000;
+
+/* ---------- Salons ---------- */
+const rooms = new Map(); // code -> room
+
+function makeCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c;
+  do { c = Array.from({length:4}, () => chars[Math.floor(Math.random()*chars.length)]).join(''); }
+  while (rooms.has(c));
+  return c;
+}
+
+const ROLES = {
+  LOUP:    { name: 'Loup-Garou', team: 'LOUPS' },
+  VILLAGEOIS: { name: 'Villageois', team: 'VILLAGE' },
+  VOYANTE: { name: 'Voyante', team: 'VILLAGE' },
+  SORCIERE:{ name: 'Sorciere', team: 'VILLAGE' },
+  CHASSEUR:{ name: 'Chasseur', team: 'VILLAGE' },
+};
+
+function newRoom() {
+  const room = {
+    code: makeCode(),
+    players: new Map(), // id -> player
+    phase: 'LOBBY',     // LOBBY, NUIT, JOUR, VOTE, FIN
+    day: 0,
+    votes: new Map(),   // voterId -> targetId (vote du jour)
+    wolfVotes: new Map(),
+    witchSave: null, witchKill: null, witchUsed: false,
+    seerTarget: null,
+    pendingHunter: null,
+    lastVictim: null,
+    timer: null,
+    discussionSeconds: 120,
+  };
+  rooms.set(room.code, room);
+  return room;
+}
+
+function distributeRoles(room) {
+  const ids = [...room.players.keys()];
+  const n = ids.length;
+  const wolves = Math.max(1, Math.round(n / 4));
+  const roles = [];
+  for (let i = 0; i < wolves; i++) roles.push('LOUP');
+  roles.push('VOYANTE'); roles.push('SORCIERE'); roles.push('CHASSEUR');
+  while (roles.length < n) roles.push('VILLAGEOIS');
+  for (let i = roles.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [roles[i], roles[j]] = [roles[j], roles[i]]; }
+  ids.forEach((id, i) => { room.players.get(id).role = roles[i]; room.players.get(id).alive = true; });
+}
+
+function roleCounts(room, team) {
+  let c = 0;
+  for (const p of room.players.values()) if (p.alive && ROLES[p.role].team === team) c++;
+  return c;
+}
+
+function checkWin(room) {
+  const l = roleCounts(room, 'LOUPS'), v = roleCounts(room, 'VILLAGE');
+  if (l === 0) { endGame(room, 'VILLAGE'); return true; }
+  if (l >= v) { endGame(room, 'LOUPS'); return true; }
+  return false;
+}
+
+function endGame(room, team) {
+  room.phase = 'FIN';
+  if (room.timer) clearTimeout(room.timer);
+  broadcast(room, { type: 'FIN', team, roles: publicRoles(room) });
+}
+
+function publicRoles(room) {
+  const out = {};
+  for (const p of room.players.values()) out[p.name] = ROLES[p.role].name;
+  return out;
+}
+
+function aliveList(room) {
+  return [...room.players.values()].filter(p => p.alive).map(p => ({ id: p.id, name: p.name }));
+}
+
+function broadcast(room, msg) {
+  for (const p of room.players.values()) {
+    if (p.ws.readyState === 1) p.ws.send(JSON.stringify(msg));
+  }
+}
+
+/* ---------- Phases ---------- */
+function startNight(room) {
+  room.phase = 'NUIT';
+  room.day++;
+  room.wolfVotes = new Map(); room.seerTarget = null;
+  room.witchSave = null; room.witchKill = null;
+  broadcast(room, { type: 'NUIT', day: room.day });
+  askNightRoles(room);
+}
+
+function askNightRoles(room) {
+  for (const p of room.players.values()) {
+    if (!p.alive) continue;
+    const msg = { type: 'ACTION_NUIT', alive: aliveList(room) };
+    if (p.role === 'LOUP') {
+      msg.role = 'LOUP';
+      msg.wolves = [...room.players.values()].filter(q => q.alive && q.role === 'LOUP').map(q => q.name);
+    } else if (p.role === 'VOYANTE') msg.role = 'VOYANTE';
+    else if (p.role === 'SORCIERE') { msg.role = 'SORCIERE'; msg.saveLeft = !room.witchUsed; }
+    else continue;
+    p.ws.send(JSON.stringify(msg));
+  }
+}
+
+function killPlayer(room, targetId, cause) {
+  const t = room.players.get(targetId);
+  if (!t || !t.alive) return null;
+  t.alive = false;
+  broadcast(room, { type: 'MORT', name: t.name, cause, roleRevele: t.role });
+  if (t.role === 'CHASSEUR') room.pendingHunter = t;
+  return t;
+}
+
+function resolveNight(room) {
+  // depouillement des votes loups
+  const tally = new Map();
+  for (const t of room.wolfVotes.values()) tally.set(t, (tally.get(t)||0)+1);
+  let victim = null, best = 0, tie = false;
+  for (const [id, c] of tally) { if (c > best) { best = c; victim = id; tie = false; } else if (c === best) tie = true; }
+  if (victim !== null && !tie) {
+    if (room.witchSave === victim) { room.witchUsed = true; broadcast(room, { type: 'LOG', text: 'La Sorciere a sauve la victime.' }); }
+    else if (room.witchSave === true) { room.witchUsed = true; }
+    else { killPlayer(room, victim, 'NUIT'); }
+  }
+  if (room.witchKill) { room.witchUsed = true; killPlayer(room, room.witchKill, 'SORCIERE'); }
+  if (!checkWin(room)) startDay(room);
+}
+
+function startDay(room) {
+  room.phase = 'JOUR';
+  room.votes = new Map();
+  broadcast(room, { type: 'JOUR', day: room.day, alive: aliveList(room) });
+  room.timer = setTimeout(() => startVote(room), room.discussionSeconds * 1000);
+  broadcast(room, { type: 'TIMER', seconds: room.discussionSeconds });
+}
+
+function startVote(room) {
+  if (room.phase !== 'JOUR') return;
+  room.phase = 'VOTE';
+  room.votes = new Map();
+  broadcast(room, { type: 'VOTE', alive: aliveList(room) });
+}
+
+function resolveVote(room) {
+  const tally = new Map();
+  for (const t of room.votes.values()) tally.set(t, (tally.get(t)||0)+1);
+  let victim = null, best = 0, tie = false;
+  for (const [id, c] of tally) { if (c > best) { best = c; victim = id; tie = false; } else if (c === best) tie = true; }
+  if (victim !== null && !tie) killPlayer(room, victim, 'VOTE');
+  else broadcast(room, { type: 'LOG', text: 'Vote nul, personne n\u2019est exclu.' });
+  if (!checkWin(room)) {
+    if (room.pendingHunter) {
+      const h = room.pendingHunter; room.pendingHunter = null;
+      broadcast(room, { type: 'CHASSEUR', name: h.name });
+      return; // le chasseur choisit, puis la nuit tombe
+    }
+    startNight(room);
+  }
+}
+
+function hunterShot(room, targetId) {
+  if (targetId) killPlayer(room, targetId, 'CHASSEUR');
+  if (!checkWin(room)) startNight(room);
+}
+
+/* ---------- Serveur ---------- */
+const server = http.createServer((req, res) => {
+  let file = req.url === '/' ? '/index.html' : req.url.split('?')[0];
+  const p = path.join(__dirname, 'public', file);
+  if (!p.startsWith(path.join(__dirname, 'public')) || !fs.existsSync(p)) {
+    res.writeHead(404); res.end('404'); return;
+  }
+  res.writeHead(200, { 'Content-Type': mime(path.extname(p)) });
+  fs.createReadStream(p).pipe(res);
+});
+
+function mime(ext) {
+  return { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' }[ext] || 'application/octet-stream';
+}
+
+const wss = new WebSocketServer({ server });
+let nextId = 1;
+
+wss.on('connection', (ws) => {
+  let player = null, room = null;
+
+  ws.on('message', (raw) => {
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    switch (m.type) {
+      case 'CREATE':
+        room = newRoom();
+        /* fallthrough */
+      case 'JOIN': {
+        if (!room) room = rooms.get((m.code || '').toUpperCase());
+        if (!room || (room.phase !== 'LOBBY' && m.rejoin !== true && !room.players.has(m.name))) {
+          ws.send(JSON.stringify({ type: 'ERREUR', text: 'Salon introuvable ou partie en cours.' })); return;
+        }
+        const existing = [...room.players.values()].find(p => p.name === m.name && p.ws.readyState === 1);
+        if (existing) { ws.send(JSON.stringify({ type: 'ERREUR', text: 'Pseudo deja pris.' })); return; }
+        player = { id: nextId++, name: (m.name || 'Joueur').slice(0, 20), ws, role: null, alive: true, host: false };
+        if (room.players.size === 0) player.host = true;
+        room.players.set(player.id, player);
+        ws.send(JSON.stringify({ type: 'BIENVENUE', code: room.code, you: player.name, host: player.host }));
+        broadcast(room, { type: 'LOBBY', players: [...room.players.values()].map(p => ({ name: p.name, host: p.host })), code: room.code });
+        break;
+      }
+      case 'START': {
+        if (!player?.host || !room) return;
+        if (room.players.size < 5) { ws.send(JSON.stringify({ type: 'ERREUR', text: 'Minimum 5 joueurs.' })); return; }
+        if (room.phase !== 'LOBBY') return;
+        distributeRoles(room);
+        for (const p of room.players.values()) {
+          p.ws.send(JSON.stringify({ type: 'ROLE', role: ROLES[p.role].name, team: ROLES[p.role].team }));
+        }
+        startNight(room);
+        break;
+      }
+      case 'TIMER_SET': if (player?.host && room && room.phase === 'LOBBY') { room.discussionSeconds = Math.min(600, Math.max(30, m.seconds)); broadcast(room, { type: 'LOG', text: 'Discussion fixee a ' + room.discussionSeconds + 's.' }); } break;
+      case 'VOTE_NUIT': {
+        if (!room || room.phase !== 'NUIT' || !player?.alive) return;
+        if (player.role === 'LOUP' && m.target !== null) room.wolfVotes.set(player.id, m.target);
+        if (player.role === 'VOYANTE') {
+          const t = room.players.get(m.target);
+          if (t) player.ws.send(JSON.stringify({ type: 'VISION', name: t.name, role: ROLES[t.role].name }));
+        }
+        if (player.role === 'SORCIERE') {
+          if (m.save === true) room.witchSave = m.victim || true;
+          if (m.kill) room.witchKill = m.kill;
+        }
+        maybeResolveNight(room);
+        break;
+      }
+      case 'VOTE_JOUR': {
+        if (!room || room.phase !== 'VOTE' || !player?.alive) return;
+        room.votes.set(player.id, m.target);
+        broadcast(room, { type: 'VOTES_PARTIELS', count: room.votes.size, total: roleCounts(room, 'LOUPS') + roleCounts(room, 'VILLAGE') });
+        if (room.votes.size >= aliveCount(room)) resolveVote(room);
+        break;
+      }
+      case 'CHASSEUR_SHOT': if (room && room.pendingHunter && player?.id === room.pendingHunter.id) hunterShot(room, m.target); break;
+    }
+  });
+
+  ws.on('close', () => {
+    if (room && player) {
+      broadcast(room, { type: 'LOG', text: player.name + ' s\u2019est deconnecte.' });
+      player.ws = { readyState: 3, send(){} };
+      if (room.phase === 'LOBBY') room.players.delete(player.id);
+    }
+  });
+});
+
+function aliveCount(room) { let c = 0; for (const p of room.players.values()) if (p.alive) c++; return c; }
+
+function maybeResolveNight(room) {
+  if (room.phase !== 'NUIT') return;
+  const wolves = [...room.players.values()].filter(p => p.alive && p.role === 'LOUP');
+  const wolvesDone = wolves.every(w => room.wolfVotes.has(w.id));
+  const seer = [...room.players.values()].find(p => p.alive && p.role === 'VOYANTE');
+  const witch = [...room.players.values()].find(p => p.alive && p.role === 'SORCIERE' && !room.witchUsed);
+  if (!witch || m.witchAnswered) {} // sorciere optionnelle : on attend 30s max
+  if (wolvesDone && (!seer || room.seerTarget !== null || seerSkipped(room)) ) resolveNight(room);
+}
+
+let seerSkip = new Set();
+function seerSkipped(room) { return seerSkip.has(room.code + room.day); }
+
+// fallback : si la voyante/sorciere ne repond pas, resoudre apres 45s
+function nightDeadline(room) {
+  room.timer = setTimeout(() => { if (room.phase === 'NUIT') resolveNight(room); }, 45000);
+}
+const _startNight = startNight;
+startNight = function(room) { _startNight(room); nightDeadline(room); };
+
+server.listen(PORT, () => {
+  const nets = os.networkInterfaces();
+  const ips = [];
+  for (const list of Object.values(nets)) for (const n of list || []) if (n.family === 'IPv4' && !n.internal) ips.push(n.address);
+  console.log('NuitNoire demarre. Les joueurs rejoignent sur :');
+  for (const ip of ips) console.log('  http://' + ip + ':' + PORT);
+  if (!ips.length) console.log('  http://localhost:' + PORT + ' (aucune IP locale detectee)');
+});
