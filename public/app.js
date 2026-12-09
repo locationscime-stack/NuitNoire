@@ -138,7 +138,7 @@ function show(id) {
 
 function log(text) {
   const d = document.createElement('div'); d.textContent = text;
-  $('log').appendChild(d);
+  $('log').prepend(d);
 }
 
 $('btn-create').onclick = () => join({ type: 'CREATE' });
@@ -291,8 +291,8 @@ function addChat(from, text, canal) {
   d.className = 'chat-msg' + (canal === 'loups' ? ' chat-loups' : '');
   const b = document.createElement('b'); b.textContent = from + ' : ';
   d.appendChild(b); d.appendChild(document.createTextNode(text));
-  box.appendChild(d);
-  box.scrollTop = box.scrollHeight;
+  box.prepend(d);
+  box.scrollTop = 0;
 }
 function sendChat() {
   const input = $('chat-input');
