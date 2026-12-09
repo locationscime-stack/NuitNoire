@@ -7,10 +7,20 @@
 <link rel="icon" href="/logo.jpg">
 <link rel="apple-touch-icon" href="/logo.jpg">
 <meta name="theme-color" content="#0d1017">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
-<div id="screen-join" class="screen">
+<div id="screen-access" class="screen">
+  <img id="brand-logo" class="brand-logo" src="/logo.jpg" alt="Logo NuitNoire">
+  <h1>🌙 NuitNoire</h1>
+  <img class="banner nn-img" data-key="brume" alt="Foret dans la brume">
+  <p class="hint center">Entre le code invité pour accéder au village.</p>
+  <input id="access-code" placeholder="Code invité" autocomplete="off">
+  <button id="btn-access" class="primary">Entrer</button>
+  <p id="err-access" class="err"></p>
+</div>
+
+<div id="screen-join" class="screen hidden">
   <img id="brand-logo" class="brand-logo" src="/logo.jpg" alt="Logo NuitNoire">
   <h1>🌙 NuitNoire</h1>
   <img class="banner nn-img" data-key="brume" alt="Foret dans la brume">
@@ -22,6 +32,10 @@
     <input id="code" placeholder="CODE" maxlength="4" autocomplete="off">
     <button id="btn-join">Rejoindre</button>
   </div>
+  <div id="salons">
+    <p class="hint">Parties en attente de joueurs :</p>
+    <div id="salons-list"></div>
+  </div>
   <p id="err" class="err"></p>
 </div>
 
@@ -31,6 +45,7 @@
   <h2>Salon <span id="lobby-code"></span></h2>
   <p>Partage le code : <b id="big-code"></b></p>
   <ul id="player-list"></ul>
+  <div id="demandes"></div>
   <div id="host-controls">
     <label>Discussion : <input id="timer-input" type="number" value="120" min="30" max="600"> s</label>
     <button id="btn-start" class="primary">Distribuer les rôles</button>
@@ -65,8 +80,8 @@
   <div id="log"></div>
 </div>
 
-<script src="images.js?v=8"></script>
-<script src="images2.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="images.js?v=9"></script>
+<script src="images2.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

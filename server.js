@@ -7,6 +7,9 @@ const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
 
+/* Code invite requis pour acceder au jeu (variable d'env NN_ACCESS_CODE, 'LOUP' par defaut ; chaine vide = acces libre) */
+const ACCESS_CODE = (process.env.NN_ACCESS_CODE !== undefined ? process.env.NN_ACCESS_CODE : 'LOUP').trim();
+
 /* ---------- Salons ---------- */
 const rooms = new Map(); // code -> room
 
@@ -30,6 +33,7 @@ function newRoom() {
   const room = {
     code: makeCode(),
     players: new Map(), // id -> player
+    waiting: new Map(), // id -> demande en attente d'approbation
     phase: 'LOBBY',     // LOBBY, NUIT, JOUR, VOTE, FIN
     day: 0,
     votes: new Map(),   // voterId -> targetId (vote du jour)
@@ -81,6 +85,12 @@ function publicRoles(room) {
   const out = {};
   for (const p of room.players.values()) out[p.name] = ROLES[p.role].name;
   return out;
+}
+
+function notifyHost(room) {
+  const host = [...room.players.values()].find(p => p.host && p.ws.readyState === 1);
+  if (!host) return;
+  host.ws.send(JSON.stringify({ type: 'DEMANDES', list: [...room.waiting.values()].map(w => ({ id: w.id, name: w.name })) }));
 }
 
 function aliveList(room) {
@@ -302,21 +312,78 @@ wss.on('connection', (ws) => {
 
   ws.on('message', (raw) => {
     let m; try { m = JSON.parse(raw); } catch { return; }
+    if (ws.__player && player !== ws.__player) { player = ws.__player; room = ws.__room; }
     switch (m.type) {
-      case 'CREATE':
+      case 'ACCESS': {
+        if (!ACCESS_CODE || String(m.code || '').trim().toUpperCase() === ACCESS_CODE.toUpperCase()) {
+          ws.__access = true;
+          ws.send(JSON.stringify({ type: 'ACCESS_OK' }));
+        } else {
+          ws.send(JSON.stringify({ type: 'ERREUR', text: 'Code invit\u00e9 invalide.' }));
+        }
+        break;
+      }
+      case 'LIST_SALONS': {
+        if (ACCESS_CODE && !ws.__access) { ws.send(JSON.stringify({ type: 'ERREUR', text: 'Code invit\u00e9 requis.' })); return; }
+        ws.send(JSON.stringify({ type: 'SALONS', salons: [...rooms.values()].filter(r => r.phase === 'LOBBY').map(r => ({ code: r.code, count: r.players.size })) }));
+        break;
+      }
+      case 'CREATE': {
+        if (ACCESS_CODE && !ws.__access) { ws.send(JSON.stringify({ type: 'ERREUR', text: 'Code invit\u00e9 requis.' })); return; }
         room = newRoom();
-        /* fallthrough */
+        player = { id: nextId++, name: (m.name || 'Joueur').slice(0, 20), ws, role: null, alive: true, host: true };
+        room.players.set(player.id, player);
+        ws.__player = player; ws.__room = room;
+        ws.send(JSON.stringify({ type: 'BIENVENUE', code: room.code, you: player.name, host: true }));
+        broadcast(room, { type: 'LOBBY', players: [...room.players.values()].map(p => ({ name: p.name, host: p.host })), code: room.code });
+        break;
+      }
       case 'JOIN': {
+        if (ACCESS_CODE && !ws.__access) { ws.send(JSON.stringify({ type: 'ERREUR', text: 'Code invit\u00e9 requis.' })); return; }
         if (!room) room = rooms.get((m.code || '').toUpperCase());
-        if (!room || (room.phase !== 'LOBBY' && m.rejoin !== true && !room.players.has(m.name))) {
+        if (!room || room.phase !== 'LOBBY') {
           ws.send(JSON.stringify({ type: 'ERREUR', text: 'Salon introuvable ou partie en cours.' })); return;
         }
-        const existing = [...room.players.values()].find(p => p.name === m.name && p.ws.readyState === 1);
+        const nm = (m.name || 'Joueur').slice(0, 20);
+        // reconnexion d'un joueur deconnecte du salon
+        const prev = [...room.players.values()].find(p => p.name === nm && p.ws.readyState !== 1);
+        if (prev) {
+          prev.ws = ws; player = prev; ws.__player = prev; ws.__room = room;
+          ws.send(JSON.stringify({ type: 'BIENVENUE', code: room.code, you: prev.name, host: prev.host }));
+          broadcast(room, { type: 'LOBBY', players: [...room.players.values()].map(p => ({ name: p.name, host: p.host })), code: room.code });
+          break;
+        }
+        const existing = [...room.players.values()].find(p => p.name === nm && p.ws.readyState === 1);
         if (existing) { ws.send(JSON.stringify({ type: 'ERREUR', text: 'Pseudo deja pris.' })); return; }
-        player = { id: nextId++, name: (m.name || 'Joueur').slice(0, 20), ws, role: null, alive: true, host: false };
-        if (room.players.size === 0) player.host = true;
-        room.players.set(player.id, player);
-        ws.send(JSON.stringify({ type: 'BIENVENUE', code: room.code, you: player.name, host: player.host }));
+        // demande d'acces : le createur doit approuver
+        const pend = { id: nextId++, name: nm, ws, timer: null };
+        room.waiting.set(pend.id, pend);
+        ws.__pend = pend; ws.__pendRoom = room;
+        pend.timer = setTimeout(() => {
+          if (room.waiting.delete(pend.id)) notifyHost(room);
+        }, 90000);
+        notifyHost(room);
+        ws.send(JSON.stringify({ type: 'EN_ATTENTE' }));
+        break;
+      }
+      case 'APPROUVE': {
+        if (!player?.host || !room || room.phase !== 'LOBBY') return;
+        const pend = room.waiting.get(m.id);
+        if (!pend) return;
+        clearTimeout(pend.timer);
+        room.waiting.delete(m.id);
+        if (pend.ws === ws) { ws.__pend = null; }
+        if (pend.ws.__pend === pend) pend.ws.__pend = null;
+        pend.ws.__pendRoom = null;
+        notifyHost(room);
+        if (m.ok === false) {
+          pend.ws.send(JSON.stringify({ type: 'REFUSE' }));
+          return;
+        }
+        const np = { id: pend.id, name: pend.name, ws: pend.ws, role: null, alive: true, host: false };
+        room.players.set(np.id, np);
+        pend.ws.__player = np; pend.ws.__room = room;
+        pend.ws.send(JSON.stringify({ type: 'BIENVENUE', code: room.code, you: np.name, host: false }));
         broadcast(room, { type: 'LOBBY', players: [...room.players.values()].map(p => ({ name: p.name, host: p.host })), code: room.code });
         break;
       }
@@ -396,6 +463,12 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('close', () => {
+    if (ws.__pend && ws.__pendRoom) {
+      const pr = ws.__pendRoom;
+      clearTimeout(ws.__pend.timer);
+      pr.waiting.delete(ws.__pend.id);
+      notifyHost(pr);
+    }
     if (room && player) {
       broadcast(room, { type: 'LOG', text: player.name + ' s\u2019est deconnecte.' });
       player.ws = { readyState: 3, send(){} };

@@ -59,3 +59,14 @@ h1.brand {
 
 /* Logo de marque */
 .brand-logo { width: 96px; height: 96px; border-radius: 22px; border: 1px solid #333c4d; align-self: center; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
+
+/* Ecran d'acces et liste des salons */
+.center { text-align: center; }
+#salons-list { display: flex; flex-direction: column; gap: 8px; }
+#salons-list button { text-align: left; font-size: 1.05rem; letter-spacing: .06em; }
+
+/* Demandes d'acces pour l'hote */
+#demandes { display: flex; flex-direction: column; gap: 8px; }
+.demande-row { display: flex; align-items: center; gap: 8px; background: #1a1f2b; padding: 10px 14px; border-radius: 8px; }
+.demande-row span { flex: 1; }
+.demande-row button { padding: 8px 12px; font-size: .9rem; }

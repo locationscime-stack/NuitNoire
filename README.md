@@ -22,8 +22,10 @@ npm start
 
 Le serveur écoute par défaut sur le port 3000 (modifiable : `PORT=8080 npm start`). Le terminal affiche toutes les adresses locales, du type `http://192.168.x.x:3000`. Les joueurs sur le même Wi-Fi ouvrent cette adresse dans le navigateur de leur téléphone, entrent un pseudo, puis :
 
-- l'hôte clique **Créer la partie** et partage le **code à 4 lettres** affiché ;
-- les autres le saisissent et cliquent **Rejoindre**.
+- chaque visiteur entre d'abord le **code invité** sur l'écran d'accueil (variable d'env `NN_ACCESS_CODE`, `LOUP` par défaut ; chaîne vide = accès libre) ;
+- l'hôte clique **Créer la partie** ; son salon apparaît dans la liste des **parties ouvertes** (code + nombre de joueurs) de l'écran d'entrée ;
+- les autres choisissent un salon dans la liste (ou saisissent le code) puis cliquent **Rejoindre** : le créateur **accueille ou refuse** chaque demandeur ;
+- les demandes sans réponse expirent au bout de 90 s.
 
 L'hôte règle la durée de discussion (30 à 600 s, 120 par défaut) puis clique **Distribuer les rôles** dès que le salon est complet.
 
@@ -49,6 +51,9 @@ L'hôte règle la durée de discussion (30 à 600 s, 120 par défaut) puis cliqu
 
 - **4 à 18 joueurs**, ~1 loup pour 4 joueurs (5 loups à 18)
 - **Multi-salons simultanés** par code à 4 caractères
+- **Écran d'accueil à code invité** : l'accès au jeu est protégé par un code configurable (`NN_ACCESS_CODE`)
+- **Liste des salons ouverts** : codes et nombre de joueurs visibles avant de rejoindre, rafraîchie toutes les 5 s
+- **Admission par le créateur** : chaque demande d'entrée est approuvée ou refusée par l'hôte du salon
 - **Narration guidée** à chaque phase, personnalisée par rôle la nuit
 - **Chat du village** le jour ; la nuit, seuls les loups vivants chuchotent entre eux ; les morts lisent sans écrire
 - **Illustrations embarquées** en data-URI dans `public/images.js` et `public/images2.js` : diaporama d'accueil/salon, bannière par phase, cartes de rôle Loup-Garou et Sorcière — zéro image à télécharger, fonctionne hors internet

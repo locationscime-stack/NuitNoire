@@ -1,6 +1,7 @@
 /* NuitNoire - client */
 const $ = (id) => document.getElementById(id);
-let ws, myRole = null, witchVictim = null, myName = '', roomCode = '';
+let ws = null, myRole = null, witchVictim = null, myName = '', roomCode = '';
+let joined = false, outbox = [], salonsTimer = null;
 
 /* Illustrations par phase */
 function setPhaseImage(key) {
@@ -129,7 +130,17 @@ function connect() {
   return new WebSocket(proto + '://' + location.host);
 }
 
-function send(m) { ws.send(JSON.stringify(m)); }
+function send(m) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(m));
+  else { outbox.push(m); ensureWs(); }
+}
+function ensureWs() {
+  if (ws && ws.readyState <= 1) return;
+  ws = connect();
+  ws.onopen = () => { const q = outbox; outbox = []; for (const m of q) send(m); };
+  ws.onmessage = onMessage;
+  ws.onclose = () => { ws = null; if (joined) log('Connexion perdue.'); joined = false; };
+}
 
 function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.classList.add('hidden');
@@ -141,6 +152,8 @@ function log(text) {
   $('log').prepend(d);
 }
 
+$('btn-access').onclick = () => { $('err-access').textContent = ''; ensureWs(); send({ type: 'ACCESS', code: $('access-code').value }); };
+$('access-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-access').onclick(); });
 $('btn-create').onclick = () => join({ type: 'CREATE' });
 $('btn-join').onclick = () => join({ type: 'JOIN', code: $('code').value });
 $('btn-start').onclick = () => send({ type: 'START' });
@@ -150,18 +163,63 @@ function join(msg) {
   const name = $('name').value.trim();
   if (!name) { $('err').textContent = 'Choisis un pseudo.'; return; }
   localStorage.setItem('nn_name', name);
-  ws = connect();
-  ws.onopen = () => send({ ...msg, name });
-  ws.onmessage = onMessage;
-  ws.onclose = () => log('Connexion perdue.');
+  ensureWs();
+  send({ ...msg, name });
 }
 $('name').value = localStorage.getItem('nn_name') || '';
 
 function onMessage(ev) {
   const m = JSON.parse(ev.data);
   switch (m.type) {
-    case 'ERREUR': $('err').textContent = m.text; break;
+    case 'ERREUR':
+      if (!$('screen-access').classList.contains('hidden')) { $('err-access').textContent = m.text; return; }
+      $('err').textContent = m.text;
+      break;
+    case 'ACCESS_OK':
+      show('screen-join');
+      send({ type: 'LIST_SALONS' });
+      if (!salonsTimer) salonsTimer = setInterval(() => { if (!joined) send({ type: 'LIST_SALONS' }); }, 5000);
+      break;
+    case 'SALONS': {
+      const div = $('salons-list'); div.innerHTML = '';
+      if (!m.salons.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Aucune partie ouverte pour l\u2019instant. Cr\u00e9e la tienne.'; div.appendChild(p); break; }
+      for (const s of m.salons) {
+        const b = document.createElement('button');
+        b.textContent = s.code + ' · ' + s.count + ' joueur' + (s.count > 1 ? 's' : '');
+        b.onclick = () => { $('code').value = s.code; join({ type: 'JOIN', code: s.code }); };
+        div.appendChild(b);
+      }
+      break;
+    }
+    case 'EN_ATTENTE':
+      $('err').textContent = '';
+      show('screen-join');
+      $('err').textContent = 'Demande envoy\u00e9e \u2014 le cr\u00e9ateur doit t\u2019accueillir...';
+      break;
+    case 'REFUSE':
+      $('err').textContent = 'Le cr\u00e9ateur a refus\u00e9 ton acc\u00e8s.';
+      break;
+    case 'DEMANDES': {
+      const div = $('demandes'); div.innerHTML = '';
+      for (const d of m.list) {
+        const row = document.createElement('div');
+        row.className = 'demande-row';
+        const lab = document.createElement('span');
+        lab.textContent = '🚪 ' + d.name + ' veut entrer';
+        row.appendChild(lab);
+        const ok = document.createElement('button');
+        ok.className = 'primary'; ok.textContent = 'Accueillir';
+        ok.onclick = () => send({ type: 'APPROUVE', id: d.id, ok: true });
+        const no = document.createElement('button');
+        no.textContent = 'Refuser';
+        no.onclick = () => send({ type: 'APPROUVE', id: d.id, ok: false });
+        row.appendChild(ok); row.appendChild(no);
+        div.appendChild(row);
+      }
+      break;
+    }
     case 'BIENVENUE':
+      joined = true;
       myName = m.you; roomCode = m.code;
       setPhaseImage('brume');
       show('screen-lobby');
