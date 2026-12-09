@@ -30,9 +30,9 @@ L'hôte règle la durée de discussion (30 à 600 s, 120 par défaut) puis cliqu
 ## Déroulé d'une partie
 
 1. **Salon** : constitution de la table, code partagé, diaporama d'ambiance.
-2. **Nuit** : narration personnalisée selon ton rôle. Les Loups votent secrètement leur victime, la Voyante espionne, la Sorcière (informée de la victime) peut sauver ou empoisonner. Un garde-fou de 45 s résout la nuit si un rôle ne répond pas.
+2. **Nuit** : narration personnalisée selon ton rôle. Les Loups votent secrètement leur victime, la Voyante espionne, la Sorcière (informée de la victime) peut sauver ou empoisonner. Un garde-fou de 45 s résout la nuit si un rôle ne répond pas. Chaque nuit tire un **événement** aléatoire annoncé à tous : *Nuit calme*, *Pleine lune* (la Sorcière ne peut pas sauver la victime), *Brume épaisse* (la Voyante reçoit une vision floue : deux candidats, un seul vrai rôle), *Bonne garde* (personne ne meurt cette nuit).
 3. **Jour** : révélation de la victime, discussion minutée, chat du village ouvert.
-4. **Vote** : exclusion à la majorité simple, égalité = personne, rôle de l'exclu révélé.
+4. **Vote** : exclusion à la majorité simple, égalité = personne, rôle de l'exclu révélé. Suivent **30 s de dernier souffle** : seul le condamné peut parler (canal dédié, ses derniers mots sont lus par tout le village), puis la nuit retombe (ou le Chasseur défaillit tire sa dernière balle.
 5. **Fin** : victoire du village (plus aucun loup) ou des loups (égalité numérique), rôles de tous révélés.
 
 ## Rôles
@@ -54,6 +54,7 @@ L'hôte règle la durée de discussion (30 à 600 s, 120 par défaut) puis cliqu
 - **Illustrations embarquées** en data-URI dans `public/images.js` et `public/images2.js` : diaporama d'accueil/salon, bannière par phase, cartes de rôle Loup-Garou et Sorcière — zéro image à télécharger, fonctionne hors internet
 - **Ambiance sonore Web Audio** : nappe nocturne grave + hurlements de loup la nuit ; oiseaux + ruissellement + nappe claire le jour. Bouton 🔇/🔊, désactivé par défaut (les navigateurs exigent une interaction avant tout son)
 - **Pseudo et code salon** affichés à côté du rôle
+- **Vibrations secrètes** : à la tombée de la nuit, seuls les Loups-Garou vivants reçoivent une vibration (signal muet de se réveiller) ; chaque mort vibre le téléphone des joueurs concernés (API Vibration, Android/compatible)
 - **Anti-cache** : en-tête `no-cache` + versionnage des ressources client
 
 ## Stack
