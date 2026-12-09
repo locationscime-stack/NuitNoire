@@ -2,7 +2,15 @@
 
 Loup-Garou jouable en **réseau local Wi-Fi, sans internet ni cloud**. Chaque joueur rejoint depuis son téléphone ; un appareil (Mac, PC) héberge le serveur Node. Le repo est public : clone, `npm install`, `npm start`, joue.
 
-## Démarrage
+## Jouer en ligne (déploiement Render)
+
+Le jeu nécessite un serveur Node actif, GitHub Pages ne suffit pas. Déploiement en un clic :
+
+[![Deploy to Render](https://render.com/images/deploy-button.svg)](https://render.com/deploy)
+
+Le bouton utilise le fichier `render.yaml` du repo. Une fois déployé, Render fournit une URL publique du type `https://nuitnoire.onrender.com`, jouable depuis n'importe quel réseau (Wi-Fi ou 4G). Compte Render requis, offre gratuite suffisante (le serveur s'endort après 15 min d'inactivité, premier chargement plus lent ensuite).
+
+## Démarrage (réseau local)
 
 ```bash
 npm install
