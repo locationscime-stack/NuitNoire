@@ -2,7 +2,7 @@
 
 ## 🎮 Jouer en ligne
 
-**https://nuitnoire.onrender.com**
+**https://nuitnoire-zm7t.onrender.com**
 
 Jouable depuis n'importe quel téléphone, Wi-Fi ou 4G, sans installation. Le serveur tourne sur Render (offre gratuite) : il s'endort après 15 min d'inactivité, le premier chargement peut donc prendre ~30 s pour le réveiller. L'URL exacte figure aussi dans le dashboard Render du service.
 
