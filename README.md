@@ -1,47 +1,64 @@
 # 🌙 NuitNoire
 
-Loup-Garou jouable en **réseau local Wi-Fi, sans internet ni cloud**. Chaque joueur rejoint depuis son téléphone ; un appareil (Mac, PC, box) héberge le serveur.
+Loup-Garou jouable en **réseau local Wi-Fi, sans internet ni cloud**. Chaque joueur rejoint depuis son téléphone ; un appareil (Mac, PC) héberge le serveur Node. Le repo est public : clone, `npm install`, `npm start`, joue.
 
-## Lancer le serveur (l'hôte)
+## Démarrage
 
 ```bash
 npm install
 npm start
 ```
 
-Le terminal affiche l'adresse locale (`http://192.168.x.x:3000`). Les joueurs sur le même Wi-Fi ouvrent cette adresse dans leur navigateur, entrent un pseudo, puis rejoignent avec le code à 4 lettres affiché à l'écran de l'hôte.
+Le serveur écoute par défaut sur le port 3000 (modifiable : `PORT=8080 npm start`). Le terminal affiche toutes les adresses locales, du type `http://192.168.x.x:3000`. Les joueurs sur le même Wi-Fi ouvrent cette adresse dans le navigateur de leur téléphone, entrent un pseudo, puis :
 
-## Fonctionnalités
+- l'hôte clique **Créer la partie** et partage le **code à 4 lettres** affiché ;
+- les autres le saisissent et cliquent **Rejoindre**.
 
-- **Parties de 4 à 18 joueurs** (loups automatiquement ~1 pour 4 joueurs)
-- **Multi-salons simultanés** par code à 4 caractères
-- **Narration guidée** : chaque phase est expliquée, texte personnalisé selon le rôle à la nuit
-- **Chat du village** : visible par tous le jour ; la nuit, seuls les loups vivants chuchotent entre eux ; les morts lisent sans écrire
-- **Discussion minutée** (durée réglable par l'hôte, 30 à 600 s) puis vote à la majorité
-- **Illustrations embarquées** en data-URI : diaporama sur l'accueil et le salon, bannière par phase, cartes de rôle Loup-Garou et Sorcière — aucune image à télécharger, tout fonctionne hors internet
-- **Ambiance sonore** générée en Web Audio : nappe nocturne grave + hurlements de loup le jour venu nappe claire ; bouton 🔇/🔊 (les navigateurs exigent un tap avant tout son)
+L'hôte règle la durée de discussion (30 à 600 s, 120 par défaut) puis clique **Distribuer les rôles** dès que le salon est complet.
+
+## Déroulé d'une partie
+
+1. **Salon** : constitution de la table, code partagé, diaporama d'ambiance.
+2. **Nuit** : narration personnalisée selon ton rôle. Les Loups votent secrètement leur victime, la Voyante espionne, la Sorcière (informée de la victime) peut sauver ou empoisonner. Un garde-fou de 45 s résout la nuit si un rôle ne répond pas.
+3. **Jour** : révélation de la victime, discussion minutée, chat du village ouvert.
+4. **Vote** : exclusion à la majorité simple, égalité = personne, rôle de l'exclu révélé.
+5. **Fin** : victoire du village (plus aucun loup) ou des loups (égalité numérique), rôles de tous révélés.
 
 ## Rôles
 
-- **Loups-Garous** : chaque nuit, dévorent un villageois (vote groupé secret entre loups).
-- **Voyante** : espionne le rôle d'un joueur chaque nuit.
-- **Sorcière** : deux potions, une de vie (sauver la victime) et une de mort, une seule fois chacune. Elle découvre la victime des loups avant de décider.
-- **Chasseur** : à sa mort, élimine un joueur de son choix.
-- **Villageois** : survivent et débattent le jour.
+| Rôle | Équipe | Pouvoir |
+|---|---|---|
+| Loup-Garou | Loups | Dévore une victime chaque nuit (vote groupé secret) |
+| Voyante | Village | Découvre le rôle d'un joueur chaque nuit |
+| Sorcière | Village | Une potion de vie, une de mort, à usage unique chacune |
+| Chasseur | Village | À sa mort, élimine un joueur de son choix |
+| Villageois | Village | Débat et vote |
 
-Le jour : discussion minutée puis vote d'exclusion à la majorité simple. Égalité de loups et villageois = victoire des loups ; plus aucun loup = victoire du village. Les rôles de tous sont révélés à la fin.
+## Fonctionnalités
+
+- **4 à 18 joueurs**, ~1 loup pour 4 joueurs (5 loups à 18)
+- **Multi-salons simultanés** par code à 4 caractères
+- **Narration guidée** à chaque phase, personnalisée par rôle la nuit
+- **Chat du village** le jour ; la nuit, seuls les loups vivants chuchotent entre eux ; les morts lisent sans écrire
+- **Illustrations embarquées** en data-URI dans `public/images.js` et `public/images2.js` : diaporama d'accueil/salon, bannière par phase, cartes de rôle Loup-Garou et Sorcière — zéro image à télécharger, fonctionne hors internet
+- **Ambiance sonore Web Audio** : nappe nocturne grave + hurlements de loup la nuit ; oiseaux + ruissellement + nappe claire le jour. Bouton 🔇/🔊, désactivé par défaut (les navigateurs exigent une interaction avant tout son)
+- **Pseudo et code salon** affichés à côté du rôle
+- **Anti-cache** : en-tête `no-cache` + versionnage des ressources client
 
 ## Stack
 
-- Node.js + `ws` (WebSocket pur, aucune dépendance externe au runtime)
-- Client web statique mobile-first, aucun build
-- Illustrations en data-URI, sons en Web Audio : zéro asset à servir
-- En-têtes anti-cache + versionnage des ressources
+- Node.js + `ws` (WebSocket pur, seule dépendance)
+- Client web statique mobile-first, aucun build, aucun framework
+- Poids total des assets : ~420 Ko d'images en data-URI, sons générés à la volée
 
 ## Feuille de route
 
 - [ ] QR code d'invitation (endpoint `/qrcode/:CODE`)
 - [ ] Découverte automatique du serveur (mDNS)
-- [ ] Rôles supplémentaires (Cupidon, Petite Fille)
+- [ ] Rôles supplémentaires (Cupidon, Petite Fille, Ancien)
 - [ ] Historique de partie et statistiques
-- [ ] Musique de vrais fichiers audio (loop ambiances)
+- [ ] Fichiers audio réels (boucles d'ambiance)
+
+## Licence
+
+Projet public du compte [locationscime-stack](https://github.com/locationscime-stack). Aucune licence posée pour l'instant : toute réutilisation nécessite l'accord de l'auteur.
