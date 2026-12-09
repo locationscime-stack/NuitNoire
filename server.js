@@ -221,6 +221,11 @@ function hunterShot(room, targetId) {
 /* ---------- Serveur ---------- */
 const server = http.createServer((req, res) => {
   let file = req.url === '/' ? '/index.html' : req.url.split('?')[0];
+  if (LOGO_ROUTES.includes(file)) {
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' });
+    res.end(logoBuf);
+    return;
+  }
   const p = path.join(__dirname, 'public', file);
   if (!p.startsWith(path.join(__dirname, 'public')) || !fs.existsSync(p)) {
     res.writeHead(404); res.end('404'); return;
@@ -233,6 +238,10 @@ function mime(ext) {
   return { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' }[ext] || 'application/octet-stream';
 }
 
+/* logo (embarque en base64, decode au demarrage) */
+const logoB64 = fs.readFileSync(path.join(__dirname, 'public', 'logo.b64'), 'utf8').replace(/\s+/g, '');
+const logoBuf = Buffer.from(logoB64, 'base64');
+const LOGO_ROUTES = ['/logo.jpg', '/logo.png', '/apple-touch-icon.png', '/apple-touch-icon.jpg', '/favicon.ico'];
 const wss = new WebSocketServer({ server });
 let nextId = 1;
 

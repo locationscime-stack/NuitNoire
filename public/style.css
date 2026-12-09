@@ -56,3 +56,6 @@ h1.brand {
 .rc-loup p { background: #3b0d0d; color: #fca5a5; }
 .rc-sorciere p { background: #2b1f4d; color: #c4b5fd; }
 .sound-btn { position: absolute; top: 10px; right: 10px; padding: 8px 12px; font-size: .85rem; background: #262d3d; border-radius: 20px; }
+
+/* Logo de marque */
+.brand-logo { width: 96px; height: 96px; border-radius: 22px; border: 1px solid #333c4d; align-self: center; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
