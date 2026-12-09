@@ -32,8 +32,8 @@ L'hôte règle la durée de discussion (30 à 600 s, 120 par défaut) puis cliqu
 1. **Salon** : constitution de la table, code partagé, diaporama d'ambiance.
 2. **Nuit** : narration personnalisée selon ton rôle. Les Loups votent secrètement leur victime, la Voyante espionne, la Sorcière (informée de la victime) peut sauver ou empoisonner. Un garde-fou de 45 s résout la nuit si un rôle ne répond pas. Chaque nuit tire un **événement** aléatoire annoncé à tous : *Nuit calme*, *Pleine lune* (la Sorcière ne peut pas sauver la victime), *Brume épaisse* (la Voyante reçoit une vision floue : deux candidats, un seul vrai rôle), *Bonne garde* (personne ne meurt cette nuit).
 3. **Jour** : révélation de la victime, discussion minutée, chat du village ouvert.
-4. **Vote** : exclusion à la majorité simple, égalité = personne, rôle de l'exclu révélé. Suivent **30 s de dernier souffle** : seul le condamné peut parler (canal dédié, ses derniers mots sont lus par tout le village), puis la nuit retombe (ou le Chasseur défaillit tire sa dernière balle.
-5. **Fin** : victoire du village (plus aucun loup) ou des loups (égalité numérique), rôles de tous révélés.
+4. **Vote** : exclusion à la majorité absolue des votes (égalité ou dispersion = personne), rôle de l'exclu révélé. Suivent **30 s de dernier souffle** : seul le condamné peut parler (canal dédié, ses derniers mots sont lus par tout le village), puis la nuit retombe.
+5. **Fin** : victoire du village (plus aucun loup) ou des loups (ils dépassent strictement le nombre de villageois), rôles de tous révélés.
 
 ## Rôles
 
@@ -42,7 +42,7 @@ L'hôte règle la durée de discussion (30 à 600 s, 120 par défaut) puis cliqu
 | Loup-Garou | Loups | Dévore une victime chaque nuit (vote groupé secret) |
 | Voyante | Village | Découvre le rôle d'un joueur chaque nuit |
 | Sorcière | Village | Une potion de vie, une de mort, à usage unique chacune |
-| Chasseur | Village | À sa mort, élimine un joueur de son choix |
+| Chasseur | Village | À sa mort (nuit, poison ou vote), élimine un joueur de son choix sous 20 s |
 | Villageois | Village | Débat et vote |
 
 ## Fonctionnalités

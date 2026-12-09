@@ -67,7 +67,7 @@ function roleCounts(room, team) {
 function checkWin(room) {
   const l = roleCounts(room, 'LOUPS'), v = roleCounts(room, 'VILLAGE');
   if (l === 0) { endGame(room, 'VILLAGE'); return true; }
-  if (l >= v) { endGame(room, 'LOUPS'); return true; }
+  if (l > v) { endGame(room, 'LOUPS'); return true; }
   return false;
 }
 
@@ -168,7 +168,7 @@ function resolveNight(room) {
     else { killPlayer(room, victim, 'NUIT'); }
   }
   if (room.witchKill) { room.witchUsed = true; killPlayer(room, room.witchKill, 'SORCIERE'); }
-  if (!checkWin(room)) startDay(room);
+  afterDeaths(room, () => startDay(room));
 }
 
 function wolfVictim(room) {
@@ -202,7 +202,7 @@ const NUIT_TEXT = {
 
 const JOUR_TEXT = 'C\u2019est le jour, le village se r\u00e9veille. La discussion commence : accusez, d\u00e9fendez-vous, rep\u00e9rez les incoh\u00e9rences. Qui accuse trop vite ? Qui reste trop silencieux ? Le vote d\u00e9cidera.';
 
-const VOTE_TEXT = 'Le vote est ouvert : d\u00e9signez le suspect le plus louche. La majorit\u00e9 l\u2019emporte et le r\u00f4le de l\u2019exclu sera r\u00e9v\u00e9l\u00e9.';
+const VOTE_TEXT = 'Le vote est ouvert : d\u00e9signez le suspect le plus louche. Exclusion \u00e0 la majorit\u00e9 absolue des votes (\u00e9galit\u00e9 ou dispersion = personne). Le r\u00f4le de l\u2019exclu sera r\u00e9v\u00e9l\u00e9.';
 
 function startDay(room) {
   room.phase = 'JOUR';
@@ -224,11 +224,13 @@ function resolveVote(room) {
   for (const t of room.votes.values()) tally.set(t, (tally.get(t)||0)+1);
   let victim = null, best = 0, tie = false;
   for (const [id, c] of tally) { if (c > best) { best = c; victim = id; tie = false; } else if (c === best) tie = true; }
-  if (victim !== null && !tie) {
-    killPlayer(room, victim, 'VOTE');
+  const totalVotes = room.votes.size;
+  const majoriteAbsolue = victim !== null && !tie && best * 2 > totalVotes;
+  if (majoriteAbsolue) {
     const l = roleCounts(room, 'LOUPS'), v = roleCounts(room, 'VILLAGE');
+    killPlayer(room, victim, 'VOTE');
     if (l === 0) { endGame(room, 'VILLAGE'); return; }
-    if (l >= v) { endGame(room, 'LOUPS'); return; }
+    if (l > v) { endGame(room, 'LOUPS'); return; }
     // dernier souffle : 30 s de parole pour le condamne
     room.souffle = { id: victim };
     broadcast(room, { type: 'DERNIER_SOUFFLE', name: room.players.get(victim).name, seconds: 30 });
@@ -236,29 +238,36 @@ function resolveVote(room) {
     room.timer = setTimeout(() => {
       room.souffle = null;
       broadcast(room, { type: 'FIN_SOUFFLE' });
-      if (room.pendingHunter) {
-        const h = room.pendingHunter; room.pendingHunter = null;
-        broadcast(room, { type: 'CHASSEUR', name: h.name });
-        return; // le chasseur choisit, puis la nuit tombe
-      }
-      startNight(room);
+      afterDeaths(room, () => startNight(room));
     }, 30000);
     return;
   }
-  broadcast(room, { type: 'LOG', text: 'Vote nul, personne n\u2019est exclu.' });
-  if (!checkWin(room)) {
-    if (room.pendingHunter) {
-      const h = room.pendingHunter; room.pendingHunter = null;
-      broadcast(room, { type: 'CHASSEUR', name: h.name });
-      return;
-    }
-    startNight(room);
-  }
+  broadcast(room, { type: 'LOG', text: 'Pas de majorite absolue : personne n\u2019est exclu.' });
+  afterDeaths(room, () => startNight(room));
+}
+
+function afterDeaths(room, next) {
+  if (room.pendingHunter) { promptHunter(room, next); return; }
+  if (!checkWin(room)) next();
+}
+
+function promptHunter(room, next) {
+  const h = room.pendingHunter; room.pendingHunter = null;
+  room.hunterNext = next;
+  room.hunterActive = { id: h.id };
+  broadcast(room, { type: 'CHASSEUR', name: h.name, alive: aliveList(room).filter(p => p.id !== h.id) });
+  if (room.timer) clearTimeout(room.timer);
+  room.timer = setTimeout(() => hunterShot(room, null), 20000); // garde-fou : le chasseur ne repond pas
 }
 
 function hunterShot(room, targetId) {
+  if (!room.hunterActive) return;
+  room.hunterActive = null;
+  if (room.timer) clearTimeout(room.timer);
   if (targetId) killPlayer(room, targetId, 'CHASSEUR');
-  if (!checkWin(room)) startNight(room);
+  const next = room.hunterNext || (() => startNight(room));
+  room.hunterNext = null;
+  afterDeaths(room, next); // permet un chasseur en chaine
 }
 
 /* ---------- Serveur ---------- */
@@ -382,7 +391,7 @@ wss.on('connection', (ws) => {
         }
         break;
       }
-      case 'CHASSEUR_SHOT': if (room && room.pendingHunter && player?.id === room.pendingHunter.id) hunterShot(room, m.target); break;
+      case 'CHASSEUR_SHOT': if (room && room.hunterActive && player?.id === room.hunterActive.id) hunterShot(room, m.target); break;
     }
   });
 
