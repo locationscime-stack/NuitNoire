@@ -194,6 +194,8 @@ function onMessage(ev) {
       setPhaseImage('nuit');
       playAmbiance('nuit');
       if (m.texte) $('phase-desc').textContent = m.texte;
+      if (m.evenement) log('☄️ ' + m.evenement.titre + ' — ' + m.evenement.texte);
+      if (m.vibre && navigator.vibrate) navigator.vibrate([120, 60, 120, 60, 400]);
       show('screen-game'); $('phase-title').textContent = '🌙 Nuit ' + m.day;
       $('timer-banner').classList.add('hidden');
       break;
@@ -209,6 +211,7 @@ function onMessage(ev) {
       }
       break;
     case 'VISION': log('🔮 ' + m.name + ' est ' + m.role + '.'); break;
+    case 'VISION_FLOU': log('🔮 Brouillé : ' + m.cands[0] + ' ou ' + m.cands[1] + ' est ' + m.role + '.'); break;
     case 'JOUR':
       setPhaseImage('jour');
       playAmbiance('jour');
@@ -225,8 +228,17 @@ function onMessage(ev) {
       renderTargets(m.alive, (t) => send({ type: 'VOTE_JOUR', target: t }), 'Exclure qui ?');
       break;
     case 'VOTES_PARTIELS': $('phase-title').textContent = '🗳️ Vote ' + m.count + '/' + m.total; break;
-    case 'MORT': log('☠️ ' + m.name + ' est mort (' + m.cause + '). Rôle : ' + m.roleRevele); break;
+    case 'MORT': log('☠️ ' + m.name + ' est mort (' + m.cause + '). Rôle : ' + m.roleRevele); if (navigator.vibrate) navigator.vibrate(80); break;
     case 'LOG': log(m.text); break;
+    case 'DERNIER_SOUFFLE':
+      $('phase-desc').textContent = '💬 ' + m.name + ' a 30 s de dernier souffle. Tout le village écoute.';
+      startCountdown(m.seconds);
+      log('⏳ Dernier souffle de ' + m.name + '...');
+      break;
+    case 'FIN_SOUFFLE':
+      $('timer-banner').classList.add('hidden');
+      log('Le dernier souffle de ' + m.name + " s'éteint.");
+      break;
     case 'CHAT': addChat(m.from, m.text, m.canal); break;
     case 'CHASSEUR':
       renderTargets(m.alive, (t) => send({ type: 'CHASSEUR_SHOT', target: t }), '🏹 Chasseur, vise ta cible');

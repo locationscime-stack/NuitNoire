@@ -94,6 +94,20 @@ function broadcast(room, msg) {
 }
 
 /* ---------- Phases ---------- */
+/* Evenements de nuit aleatoires */
+const EVENEMENTS = [
+  { id: 'NUIT_CALME',   titre: 'Nuit calme',      texte: 'La nuit est calme. Rien à signaler.', p: 0.4 },
+  { id: 'PLEINE_LUNE',  titre: 'Pleine lune',     texte: 'Pleine lune : la Sorcière est brouillée, elle ne peut pas sauver de victime cette nuit.', p: 0.2 },
+  { id: 'BRUME',        titre: 'Brume épaisse',   texte: 'Une brume épaisse trouble la Voyante : sa vision sera floue.', p: 0.2 },
+  { id: 'BONNE_GARDE',  titre: 'Bonne garde',     texte: 'Le village a monté la garde : les loups ne tueront personne cette nuit.', p: 0.2 },
+];
+function drawEvent() {
+  const x = Math.random();
+  let acc = 0;
+  for (const e of EVENEMENTS) { acc += e.p; if (x <= acc) return e; }
+  return EVENEMENTS[0];
+}
+
 function startNight(room) {
   room.phase = 'NUIT';
   room.day++;
@@ -102,9 +116,12 @@ function startNight(room) {
   room.witchSave = null; room.witchKill = null;
   room.witchNotified = false;
   room.nightDone = new Set();
+  room.evenement = drawEvent();
   for (const p of room.players.values()) {
-    const n = NUIT_TEXT[p.role] || NUIT_TEXT.VILLAGEOIS;
-    p.ws.send(JSON.stringify({ type: 'NUIT', day: room.day, texte: n }));
+    if (!p.alive) continue;
+    const msg = { type: 'NUIT', day: room.day, texte: NUIT_TEXT[p.role] || NUIT_TEXT.VILLAGEOIS, evenement: { titre: room.evenement.titre, texte: room.evenement.texte } };
+    if (p.role === 'LOUP') msg.vibre = true;
+    p.ws.send(JSON.stringify(msg));
   }
   askNightRoles(room);
   room.timer = setTimeout(() => { if (room.phase === 'NUIT') resolveNight(room); }, 45000);
@@ -140,7 +157,13 @@ function resolveNight(room) {
   let victim = null, best = 0, tie = false;
   for (const [id, c] of tally) { if (c > best) { best = c; victim = id; tie = false; } else if (c === best) tie = true; }
   if (victim !== null && !tie) {
-    if (room.witchSave === victim) { room.witchUsed = true; broadcast(room, { type: 'LOG', text: 'La Sorciere a sauve la victime.' }); }
+    const ev = room.evenement ? room.evenement.id : 'NUIT_CALME';
+    if (ev === 'BONNE_GARDE') {
+      broadcast(room, { type: 'LOG', text: '🛡️ La garde du village a repoussé les loups !' });
+    } else if (ev === 'PLEINE_LUNE') {
+      broadcast(room, { type: 'LOG', text: '🌕 La pleine lune a brouillé la Sorcière.' });
+      killPlayer(room, victim, 'NUIT');
+    } else if (room.witchSave === victim) { room.witchUsed = true; broadcast(room, { type: 'LOG', text: 'La Sorciere a sauve la victime.' }); }
     else if (room.witchSave === true) { room.witchUsed = true; }
     else { killPlayer(room, victim, 'NUIT'); }
   }
@@ -163,7 +186,7 @@ function notifyWitch(room) {
   if (!witch) return;
   const victim = wolfVictim(room);
   witch.ws.send(JSON.stringify({
-    type: 'ACTION_NUIT', role: 'SORCIERE', saveLeft: true,
+    type: 'ACTION_NUIT', role: 'SORCIERE', saveLeft: !(room.evenement && room.evenement.id === 'PLEINE_LUNE'),
     victimId: victim, victimName: victim ? room.players.get(victim).name : null,
     alive: aliveList(room),
   }));
@@ -201,13 +224,33 @@ function resolveVote(room) {
   for (const t of room.votes.values()) tally.set(t, (tally.get(t)||0)+1);
   let victim = null, best = 0, tie = false;
   for (const [id, c] of tally) { if (c > best) { best = c; victim = id; tie = false; } else if (c === best) tie = true; }
-  if (victim !== null && !tie) killPlayer(room, victim, 'VOTE');
-  else broadcast(room, { type: 'LOG', text: 'Vote nul, personne n\u2019est exclu.' });
+  if (victim !== null && !tie) {
+    killPlayer(room, victim, 'VOTE');
+    const l = roleCounts(room, 'LOUPS'), v = roleCounts(room, 'VILLAGE');
+    if (l === 0) { endGame(room, 'VILLAGE'); return; }
+    if (l >= v) { endGame(room, 'LOUPS'); return; }
+    // dernier souffle : 30 s de parole pour le condamne
+    room.souffle = { id: victim };
+    broadcast(room, { type: 'DERNIER_SOUFFLE', name: room.players.get(victim).name, seconds: 30 });
+    if (room.timer) clearTimeout(room.timer);
+    room.timer = setTimeout(() => {
+      room.souffle = null;
+      broadcast(room, { type: 'FIN_SOUFFLE' });
+      if (room.pendingHunter) {
+        const h = room.pendingHunter; room.pendingHunter = null;
+        broadcast(room, { type: 'CHASSEUR', name: h.name });
+        return; // le chasseur choisit, puis la nuit tombe
+      }
+      startNight(room);
+    }, 30000);
+    return;
+  }
+  broadcast(room, { type: 'LOG', text: 'Vote nul, personne n\u2019est exclu.' });
   if (!checkWin(room)) {
     if (room.pendingHunter) {
       const h = room.pendingHunter; room.pendingHunter = null;
       broadcast(room, { type: 'CHASSEUR', name: h.name });
-      return; // le chasseur choisit, puis la nuit tombe
+      return;
     }
     startNight(room);
   }
@@ -291,7 +334,15 @@ wss.on('connection', (ws) => {
           room.nightDone.add('VOYANTE');
           if (m.target !== null && m.target !== undefined) {
             const t = room.players.get(m.target);
-            if (t) player.ws.send(JSON.stringify({ type: 'VISION', name: t.name, role: ROLES[t.role].name }));
+            if (!t) return;
+            if (room.evenement && room.evenement.id === 'BRUME' && aliveCount(room) > 2) {
+              const others = aliveList(room).filter(p => p.id !== m.target && p.id !== player.id);
+              const decoy = others[Math.floor(Math.random() * others.length)];
+              const cands = Math.random() < 0.5 ? [t.name, decoy.name] : [decoy.name, t.name];
+              player.ws.send(JSON.stringify({ type: 'VISION_FLOU', role: ROLES[t.role].name, cands }));
+            } else {
+              player.ws.send(JSON.stringify({ type: 'VISION', name: t.name, role: ROLES[t.role].name }));
+            }
           }
         }
         if (player.role === 'SORCIERE') {
@@ -312,7 +363,12 @@ wss.on('connection', (ws) => {
       case 'CHAT': {
         if (!room || !player) return;
         const text = String(m.text || '').slice(0, 300).trim();
-        if (!text || !player.alive) return;
+        if (!text) return;
+        if (room.souffle) {
+          if (player.id === room.souffle.id) broadcast(room, { type: 'CHAT', from: player.name, text, canal: 'souffle' });
+          return;
+        }
+        if (!player.alive) return;
         if (room.phase === 'NUIT') {
           // seuls les loups vivants peuvent chuchoter entre eux
           if (player.role !== 'LOUP') return;
