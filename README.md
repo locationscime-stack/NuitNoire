@@ -1,14 +1,17 @@
 # 🌙 NuitNoire
 
+## 🎮 Jouer en ligne
+
+**https://nuitnoire.onrender.com**
+
+Jouable depuis n'importe quel téléphone, Wi-Fi ou 4G, sans installation. Le serveur tourne sur Render (offre gratuite) : il s'endort après 15 min d'inactivité, le premier chargement peut donc prendre ~30 s pour le réveiller. L'URL exacte figure aussi dans le dashboard Render du service.
+
+Pour redéployer ou héberger ta propre instance : bouton ci-dessous, compte Render requis. Le fichier `render.yaml` du repo configure tout (branche `main`, `npm install`, `npm start`, chaque push sur `main` redéploie automatiquement).
+
+[![Deploy to Render](https://render.com/images/deploy-button.svg)](https://render.com/deploy?url=https://github.com/locationscime-stack/NuitNoire)
+
 Loup-Garou jouable en **réseau local Wi-Fi, sans internet ni cloud**. Chaque joueur rejoint depuis son téléphone ; un appareil (Mac, PC) héberge le serveur Node. Le repo est public : clone, `npm install`, `npm start`, joue.
 
-## Jouer en ligne (déploiement Render)
-
-Le jeu nécessite un serveur Node actif, GitHub Pages ne suffit pas. Déploiement en un clic :
-
-[![Deploy to Render](https://render.com/images/deploy-button.svg)](https://render.com/deploy)
-
-Le bouton utilise le fichier `render.yaml` du repo. Une fois déployé, Render fournit une URL publique du type `https://nuitnoire.onrender.com`, jouable depuis n'importe quel réseau (Wi-Fi ou 4G). Compte Render requis, offre gratuite suffisante (le serveur s'endort après 15 min d'inactivité, premier chargement plus lent ensuite).
 
 ## Démarrage (réseau local)
 
